@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}Completed Deliveries — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <h1 class="page-title">Completed Deliveries</h1>
+</div>
+
+<div class="card">
+  {% if orders %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Order</th><th>Customer</th><th>Location</th><th>Amount</th><th>Payment</th></tr></thead>
+        <tbody>
+          {% for o in orders %}
+            <tr>
+              <td>#{{ o.id }}</td>
+              <td>{{ o.delivery_name }}</td>
+              <td>{{ o.delivery_district }}, {{ o.delivery_state }}</td>
+              <td>₹{{ '%.2f'|format(o.total_price) }}</td>
+              <td><span class="badge badge-green">{{ o.payment_status }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">No completed deliveries yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

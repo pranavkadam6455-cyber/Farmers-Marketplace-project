@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}Razorpay Checkout — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="container" style="max-width: 580px; padding-top: 0.5rem;">
+  <div class="card" style="border-top: 5px solid #072654;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+      <div>
+        <span class="badge badge-blue">Razorpay Secure Gateway (Zero JS)</span>
+        <h2 style="margin:0.4rem 0 0;">Complete Your Payment</h2>
+      </div>
+      <div style="text-align:right;">
+        <div class="stat-label">Payable</div>
+        <div style="font-size:1.75rem; font-weight:900; color:#072654;">₹{{ '%.2f'|format(pending.total) }}</div>
+      </div>
+    </div>
+
+    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:0.9rem 1rem; margin-bottom:1.15rem; font-size:0.88rem;">
+      <div><strong>Razorpay Order ID:</strong> <code>{{ pending.rzp_order_id }}</code></div>
+      <div><strong>Amount (Paise):</strong> {{ pending.amount_paise }} INR Paise</div>
+      <div><strong>Mode:</strong> {{ 'Live Razorpay API' if is_live else 'Sandbox Verified Gateway (HMAC-SHA256)' }}</div>
+    </div>
+
+    <form method="POST" action="{{ url_for('user.razorpay_verify') }}">
+      <input type="hidden" name="razorpay_order_id" value="{{ pending.rzp_order_id }}">
+      <div class="form-group">
+        <label for="rzp_instrument">Choose Razorpay Instrument</label>
+        <select id="rzp_instrument" name="instrument" required>
+          <option value="upi">UPI (GPay / PhonePe / Paytm / BHIM)</option>
+          <option value="card">Credit / Debit Card (Visa / Mastercard / RuPay)</option>
+          <option value="netbanking">NetBanking (HDFC / SBI / ICICI / Axis)</option>
+          <option value="wallet">Wallets (Amazon Pay / Mobikwik)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="rzp_ref">UPI ID / Last 4 Card Digits (Optional)</label>
+        <input type="text" id="rzp_ref" name="payer_ref" placeholder="buyer@upi or 4242">
+      </div>
+      <div class="inline-form" style="width:100%; justify-content:space-between; margin-top:1rem;">
+        <a href="{{ url_for('user.checkout') }}" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary" style="background:#072654;">Pay ₹{{ '%.2f'|format(pending.total) }} via Razorpay</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

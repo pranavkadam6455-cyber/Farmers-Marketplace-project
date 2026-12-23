@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}Farmer Earnings — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <h1 class="page-title">Earnings &amp; Settlements</h1>
+</div>
+
+<div class="grid grid-2" style="margin-bottom:1.5rem;">
+  <div class="card">
+    <div class="stat-label">Settled Earnings</div>
+    <div class="stat-value" style="color:var(--primary);">₹{{ '%.2f'|format(completed_rev) }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Pending COD / In-Flight</div>
+    <div class="stat-value" style="color:var(--warning);">₹{{ '%.2f'|format(pending_rev) }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">Order Breakdown</h3>
+  {% if orders %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Order</th><th>Buyer</th><th>Amount</th><th>Method</th><th>Payment</th><th>Delivery</th></tr></thead>
+        <tbody>
+          {% for o in orders %}
+            <tr>
+              <td>#{{ o.id }}</td>
+              <td>{{ o.buyer_name }}</td>
+              <td>₹{{ '%.2f'|format(o.total_price) }}</td>
+              <td>{{ o.payment_method|upper }}</td>
+              <td><span class="badge {{ 'badge-green' if o.payment_status == 'completed' else 'badge-amber' }}">{{ o.payment_status }}</span></td>
+              <td>{{ o.delivery_status }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">No orders yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

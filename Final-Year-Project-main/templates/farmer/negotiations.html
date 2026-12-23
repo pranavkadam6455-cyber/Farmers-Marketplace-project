@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}Buyer Negotiations — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Incoming Bargain Offers</h1>
+    <p class="muted" style="margin:0.2rem 0 0;">Suggested replies are based on recent mandi prices and how much stock you have left.</p>
+  </div>
+  <form method="POST" action="{{ url_for('farmer.auto_process_negotiations') }}">
+    <button type="submit" class="btn btn-primary btn-sm">Automate All Pending Offers</button>
+  </form>
+</div>
+
+<div class="card">
+  {% if negotiations %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Product</th><th>Buyer</th><th>Qty</th><th>Listed</th><th>Offer</th><th>Suggested Reply</th><th>Status</th><th>Respond</th></tr></thead>
+        <tbody>
+          {% for n in negotiations %}
+            <tr>
+              <td><strong>{{ n.product_name }}</strong></td>
+              <td>{{ n.buyer_name }} ({{ n.buyer_contact }})</td>
+              <td>{{ n.quantity }} {{ n.unit }}</td>
+              <td>₹{{ '%.2f'|format(n.original_price) }}</td>
+              <td><strong>₹{{ '%.2f'|format(n.offered_price) }}</strong></td>
+              <td>
+                {% if n.auto_eval %}
+                  <span class="badge {{ 'badge-green' if n.auto_eval.decision == 'AUTO_ACCEPT' else ('badge-amber' if n.auto_eval.decision == 'AUTO_COUNTER' else 'badge-red') }}">
+                    {{ n.auto_eval.decision|replace('_', ' ') }}
+                  </span>
+                  <div class="muted" style="font-size:0.78rem; margin-top:0.2rem;">{{ n.auto_eval.reason }}</div>
+                {% else %}
+                  {{ 'Countered ₹' + ('%.2f'|format(n.counter_price)) if n.counter_price else '-' }}
+                {% endif %}
+              </td>
+              <td><span class="badge badge-blue">{{ n.status }}</span></td>
+              <td>
+                {% if n.status == 'pending' %}
+                  <div class="inline-form">
+                    <form method="POST" action="{{ url_for('farmer.respond_negotiation', neg_id=n.id) }}">
+                      <input type="hidden" name="decision" value="accepted">
+                      <button type="submit" class="btn btn-primary btn-sm">Accept</button>
+                    </form>
+                    <form method="POST" action="{{ url_for('farmer.respond_negotiation', neg_id=n.id) }}" class="inline-form">
+                      <input type="hidden" name="decision" value="countered">
+                      <input type="number" name="counter_price" step="0.5" value="{{ n.auto_eval.recommended_price if n.auto_eval else '' }}" placeholder="Counter ₹" style="width:90px;" required>
+                      <button type="submit" class="btn btn-warning btn-sm">Counter</button>
+                    </form>
+                    <form method="POST" action="{{ url_for('farmer.respond_negotiation', neg_id=n.id) }}">
+                      <input type="hidden" name="decision" value="declined">
+                      <button type="submit" class="btn btn-danger btn-sm">Decline</button>
+                    </form>
+                  </div>
+                {% else %}
+                  <span class="muted">Processed</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">No bargain offers from buyers yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

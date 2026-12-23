@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}Manage Approvals — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <h1 class="page-title">Farmer &amp; Delivery Approvals</h1>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Contact</th><th>Location / Vehicle</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for u in accounts %}
+          <tr>
+            <td><strong>{{ u.name }}</strong></td>
+            <td><span class="badge badge-blue">{{ u.role }}</span></td>
+            <td>{{ u.email }}</td>
+            <td>{{ u.contact }}</td>
+            <td>{{ u.vehicle_type if u.role == 'delivery' else (u.district + ', ' + u.state) }}</td>
+            <td>
+              <span class="badge {{ 'badge-green' if u.is_approved else 'badge-amber' }}">
+                {{ 'Approved' if u.is_approved else 'Pending' }}
+              </span>
+            </td>
+            <td>
+              <form method="POST" action="{{ url_for('admin.approve_user', user_id=u.id) }}">
+                <input type="hidden" name="approved" value="{{ '0' if u.is_approved else '1' }}">
+                <button type="submit" class="btn {{ 'btn-danger' if u.is_approved else 'btn-primary' }} btn-sm">
+                  {{ 'Revoke' if u.is_approved else 'Approve' }}
+                </button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

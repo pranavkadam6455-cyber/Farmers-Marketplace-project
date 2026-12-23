@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}Consumer Dashboard — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Welcome, {{ current_user.name }}</h1>
+    <p class="muted" style="margin:0.2rem 0 0;">Direct farm-to-door produce marketplace.</p>
+  </div>
+  <a href="{{ url_for('user.browse') }}" class="btn btn-primary">Browse Marketplace</a>
+</div>
+
+<div class="grid grid-3" style="margin-bottom:1.5rem;">
+  <div class="card">
+    <div class="stat-label">Total Orders</div>
+    <div class="stat-value">{{ total_orders }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Total Spent</div>
+    <div class="stat-value" style="color:var(--primary);">₹{{ '%.2f'|format(total_spent) }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Active Bargains</div>
+    <div class="stat-value" style="color:var(--warning);">{{ neg_count }}</div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h3 style="margin-top:0;">Recent Orders</h3>
+    {% if orders %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Order</th><th>Total</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for o in orders %}
+              <tr>
+                <td>#{{ o.id }} ({{ o.farmer_name }})</td>
+                <td>₹{{ '%.2f'|format(o.total_price) }}</td>
+                <td><span class="badge badge-blue">{{ o.delivery_status }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">No orders yet. Explore fresh produce in the marketplace!</p>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0;">Notifications</h3>
+    {% if notifications %}
+      <ul style="padding-left:1.1rem; margin:0;">
+        {% for n in notifications %}
+          <li style="margin-bottom:0.5rem;">{{ n.message }} <span class="muted" style="font-size:0.78rem;">({{ n.created_at }})</span></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">You are all caught up.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

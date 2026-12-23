@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}Farmer Orders — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <h1 class="page-title">Customer Orders</h1>
+</div>
+
+<div class="card">
+  {% if orders %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Delivery Status</th><th>Update</th></tr></thead>
+        <tbody>
+          {% for o in orders %}
+            <tr>
+              <td>#{{ o.id }}</td>
+              <td>{{ o.buyer_name }}<br><span class="muted" style="font-size:0.8rem;">{{ o.delivery_district }}</span></td>
+              <td>
+                {% for i in o['items'] %}
+                  <div>{{ i.product_name }} × {{ i.quantity }}</div>
+                {% endfor %}
+              </td>
+              <td><strong>₹{{ '%.2f'|format(o.total_price) }}</strong></td>
+              <td>{{ o.payment_method|upper }} ({{ o.payment_status }})</td>
+              <td><span class="badge badge-blue">{{ o.delivery_status|replace('_', ' ') }}</span></td>
+              <td>
+                {% if o.delivery_status in ('pending', 'assigned') %}
+                  <form method="POST" action="{{ url_for('farmer.update_order_status', order_id=o.id) }}" class="inline-form">
+                    <input type="hidden" name="delivery_status" value="ready_for_pickup">
+                    <button type="submit" class="btn btn-primary btn-sm">Mark Ready for Pickup</button>
+                  </form>
+                {% else %}
+                  <span class="muted">-</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">No orders received yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

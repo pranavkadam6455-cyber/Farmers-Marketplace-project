@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}Add Product &amp; R/Python Price Advisor — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Add New Product</h1>
+    <p class="muted" style="margin:0.2rem 0 0;">Check APMC market prices using Python RandomForest + R Regression before listing.</p>
+  </div>
+  <a href="{{ url_for('farmer.products') }}" class="btn btn-secondary btn-sm">Back to Inventory</a>
+</div>
+
+<form method="POST" action="{{ url_for('farmer.add_product') }}" enctype="multipart/form-data">
+  <input type="hidden" name="suggested_price" value="{{ form_data.suggested_price or 0 }}">
+
+  <div class="card card-hero" style="margin-bottom:1.5rem;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1rem;">
+      <div>
+        <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">Dual ML Engine (Python + R)</span>
+        <h2 style="margin:0.4rem 0 0;">Price Guess Helper</h2>
+      </div>
+      {% if prediction %}
+        <div style="text-align:right;">
+          <div style="font-size:0.78rem; text-transform:uppercase; opacity:0.85;">Blended Suggested Retail Price</div>
+          <div style="font-size:2rem; font-weight:900;">₹{{ prediction.suggested_price_kg }} / {{ form_data.unit or 'kg' }}</div>
+          <div style="font-size:0.82rem; opacity:0.9;">
+            Python RF: ₹{{ prediction.python_price_kg }}/kg · R Model: ₹{{ prediction.r_price_kg }}/kg
+            ({{ 'Native Rscript' if prediction.r_installed else 'R Fallback Estimator' }})
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="grid grid-4">
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="commodity" style="color:#ecfdf5;">Commodity (APMC)</label>
+        <input type="text" id="commodity" name="commodity" list="commodity-list" value="{{ form_data.commodity }}" placeholder="Potato, Tomato, Onion...">
+        <datalist id="commodity-list">
+          {% for c in options.commodities %}
+            <option value="{{ c }}">
+          {% endfor %}
+        </datalist>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="state" style="color:#ecfdf5;">State / Region</label>
+        <input type="text" id="state" name="state" list="state-list" value="{{ form_data.state }}" placeholder="Gujarat, Maharashtra...">
+        <datalist id="state-list">
+          {% for s in options.states %}
+            <option value="{{ s }}">
+          {% endfor %}
+        </datalist>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="min_price" style="color:#ecfdf5;">Min Price (₹ / kg)</label>
+        <input type="number" id="min_price" name="min_price" step="0.5" value="{{ form_data.min_price }}" placeholder="e.g. 25">
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="max_price" style="color:#ecfdf5;">Max Price (₹ / kg)</label>
+        <input type="number" id="max_price" name="max_price" step="0.5" value="{{ form_data.max_price }}" placeholder="e.g. 40">
+      </div>
+    </div>
+
+    <div style="margin-top:1rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+      <span style="font-size:0.82rem; opacity:0.88;">APMC wholesale dataset ({{ options.rows }} rows) auto-scales ₹/kg to ₹/Quintal (×100).</span>
+      <button type="submit" name="action" value="predict" class="btn" style="background:#fff; color:var(--primary);">Check R &amp; Python Suggested Price</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">General Product Details</h3>
+    <div class="grid grid-2">
+      <div class="form-group">
+        <label for="name">Product Display Name *</label>
+        <input type="text" id="name" name="name" value="{{ form_data.name }}" placeholder="e.g. Fresh Farm Potatoes">
+      </div>
+      <div class="form-group">
+        <label for="category">Category *</label>
+        <select id="category" name="category">
+          <option value="">Select Category</option>
+          {% for cat in ['Fruit', 'Vegetable', 'Dairy Product', 'Pulses', 'Cereals', 'Grains', 'Spice & Herbs'] %}
+            <option value="{{ cat }}" {{ 'selected' if form_data.category == cat }}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="price">Selling Price (₹) *</label>
+        <input type="number" id="price" name="price" step="0.5" value="{{ form_data.price }}" placeholder="e.g. 32">
+      </div>
+      <div class="form-group">
+        <label for="unit">Sale Unit</label>
+        <select id="unit" name="unit">
+          {% for u in ['kg', 'liters', 'pieces', 'bundles', 'grams'] %}
+            <option value="{{ u }}" {{ 'selected' if form_data.unit == u }}>{{ u }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="stock">Initial Stock Quantity *</label>
+        <input type="number" id="stock" name="stock" step="1" value="{{ form_data.stock }}" placeholder="e.g. 150">
+      </div>
+      <div class="form-group">
+        <label for="low_stock_threshold">Low Stock Alert Threshold</label>
+        <input type="number" id="low_stock_threshold" name="low_stock_threshold" value="{{ form_data.low_stock_threshold }}">
+      </div>
+      <div class="form-group">
+        <label for="harvest_date">Harvest Date</label>
+        <input type="date" id="harvest_date" name="harvest_date" value="{{ form_data.harvest_date }}">
+      </div>
+      <div class="form-group">
+        <label for="expiry_date">Best Before / Expiry Date</label>
+        <input type="date" id="expiry_date" name="expiry_date" value="{{ form_data.expiry_date }}">
+      </div>
+      <div class="form-group">
+        <label for="image">Product Image (optional, defaults by category)</label>
+        <input type="file" id="image" name="image" accept="image/*">
+      </div>
+      <div class="form-group" style="justify-content:center;">
+        <label><input type="checkbox" name="is_organic" value="1" {{ 'checked' if form_data.is_organic }} style="width:auto; margin-right:0.4rem;"> Certified Organic Produce</label>
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="description">Description *</label>
+      <textarea id="description" name="description" rows="3" placeholder="Describe freshness, origin, and grade...">{{ form_data.description }}</textarea>
+    </div>
+    <button type="submit" name="action" value="create" class="btn btn-primary">Publish Product to Marketplace</button>
+  </div>
+</form>
+{% endblock %}

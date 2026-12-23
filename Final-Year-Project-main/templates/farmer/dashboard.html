@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}Farmer Dashboard — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Farmer Dashboard</h1>
+    <p class="muted" style="margin:0.2rem 0 0;">Manage your harvest inventory, AI/R price suggestions, and customer orders.</p>
+  </div>
+  <a href="{{ url_for('farmer.add_product') }}" class="btn btn-primary">+ Add Product</a>
+</div>
+
+<div class="grid grid-4" style="margin-bottom:1.5rem;">
+  <div class="card">
+    <div class="stat-label">Listed Products</div>
+    <div class="stat-value">{{ products|length }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Low Stock Alerts</div>
+    <div class="stat-value" style="color:var(--danger);">{{ low_stock|length }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Pending Orders</div>
+    <div class="stat-value" style="color:var(--warning);">{{ pending_orders_count }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Total Revenue</div>
+    <div class="stat-value" style="color:var(--primary);">₹{{ '%.2f'|format(total_revenue) }}</div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h3 style="margin-top:0;">Low Stock Alerts</h3>
+    {% if low_stock %}
+      <table>
+        <thead><tr><th>Product</th><th>Stock</th><th>Threshold</th></tr></thead>
+        <tbody>
+          {% for p in low_stock %}
+            <tr>
+              <td><strong>{{ p.name }}</strong></td>
+              <td><span class="badge badge-red">{{ p.stock }} {{ p.unit }}</span></td>
+              <td>{{ p.low_stock_threshold }} {{ p.unit }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">All inventory items are above threshold.</p>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0;">Recent Notifications ({{ pending_negs }} open bargains)</h3>
+    {% if notifications %}
+      <ul style="padding-left:1.1rem; margin:0;">
+        {% for n in notifications %}
+          <li style="margin-bottom:0.45rem;">{{ n.message }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No recent notifications.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

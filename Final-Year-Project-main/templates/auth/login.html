@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Login — Farmers Market Place{% endblock %}
+
+{% block public_content %}
+<div class="container" style="max-width: 460px;">
+  <div class="card">
+    <h2 style="margin-top:0;">Sign In to Farmers Market Place</h2>
+    <form method="POST" action="{{ url_for('auth.login') }}">
+      <div class="form-group">
+        <label for="role">Account Role</label>
+        <select id="role" name="role" required>
+          <option value="user" {{ 'selected' if role == 'user' }}>Consumer (Buyer)</option>
+          <option value="farmer" {{ 'selected' if role == 'farmer' }}>Farmer</option>
+          <option value="delivery" {{ 'selected' if role == 'delivery' }}>Delivery Partner</option>
+          <option value="admin" {{ 'selected' if role == 'admin' }}>Admin</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="email">Email Address</label>
+        <input type="email" id="email" name="email" value="{{ email|default('') }}" placeholder="you@example.com" required>
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="Enter your password" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Login</button>
+    </form>
+    <div style="margin-top:1rem; display:flex; justify-content:space-between; font-size:0.88rem;">
+      <a href="{{ url_for('auth.signup') }}" style="color:var(--primary); font-weight:700;">Create account</a>
+      <a href="{{ url_for('auth.forgot_password') }}" class="muted">Reset password</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

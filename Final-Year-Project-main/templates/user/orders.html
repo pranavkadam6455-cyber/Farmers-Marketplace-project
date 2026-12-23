@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}My Orders — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <h1 class="page-title">My Orders</h1>
+  <a href="{{ url_for('user.browse') }}" class="btn btn-primary btn-sm">Order More</a>
+</div>
+
+{% if orders %}
+  <div class="grid" style="gap:1rem;">
+    {% for o in orders %}
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; margin-bottom:0.75rem;">
+          <div>
+            <strong>Order #{{ o.id }}</strong> · <span class="muted">Farmer: {{ o.farmer_name }}</span>
+            <div class="muted" style="font-size:0.84rem;">Placed: {{ o.created_at }} · {{ o.delivery_address }}, {{ o.delivery_district }}, {{ o.delivery_state }} - {{ o.delivery_pincode }}</div>
+          </div>
+          <div class="inline-form">
+            <span class="badge badge-blue">{{ o.payment_method|upper }}: {{ o.payment_status }}</span>
+            <span class="badge {{ 'badge-green' if o.delivery_status == 'delivered' else ('badge-red' if o.delivery_status == 'cancelled' else 'badge-amber') }}">
+              {{ o.delivery_status|replace('_', ' ') }}
+            </span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Item</th><th>Qty</th><th>Unit Price</th><th>Line Total</th></tr></thead>
+            <tbody>
+              {% for item in o['items'] %}
+                <tr>
+                  <td>{{ item.product_name }}</td>
+                  <td>{{ item.quantity }} {{ item.unit }}</td>
+                  <td>₹{{ '%.2f'|format(item.unit_price) }}</td>
+                  <td>₹{{ '%.2f'|format(item.quantity * item.unit_price) }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.85rem;">
+          <div class="muted" style="font-size:0.86rem;">
+            Delivery Partner: {{ o.delivery_partner_name or 'Pending assignment' }}
+            {% if o.razorpay_payment_id %} · Razorpay ID: <code>{{ o.razorpay_payment_id }}</code>{% endif %}
+            {% if o.refund_status != 'none' %} · Refund: {{ o.refund_status }}{% endif %}
+          </div>
+          <div class="inline-form">
+            <strong style="font-size:1.1rem; margin-right:0.6rem;">Total: ₹{{ '%.2f'|format(o.total_price) }}</strong>
+            {% if o.payment_status == 'pending' and o.delivery_status != 'cancelled' %}
+              <form method="POST" action="{{ url_for('user.pay_order_razorpay', order_id=o.id) }}">
+                <button type="submit" class="btn btn-primary btn-sm">Pay via Razorpay</button>
+              </form>
+            {% endif %}
+            {% if o.delivery_status in ('pending', 'assigned', 'ready_for_pickup') %}
+              <form method="POST" action="{{ url_for('user.cancel_order', order_id=o.id) }}">
+                <button type="submit" class="btn btn-danger btn-sm">Cancel Order</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card"><p class="muted">You haven't placed any orders yet.</p></div>
+{% endif %}
+{% endblock %}

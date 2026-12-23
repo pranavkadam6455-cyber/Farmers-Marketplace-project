@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}Active Deliveries — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <h1 class="page-title">Active Deliveries</h1>
+</div>
+
+{% if orders %}
+  <div class="grid" style="gap:1rem;">
+    {% for o in orders %}
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+          <div>
+            <strong>Order #{{ o.id }}</strong> · <span class="badge badge-amber">{{ o.delivery_status|replace('_', ' ') }}</span>
+            <p style="margin:0.4rem 0;">
+              <strong>Pickup from:</strong> {{ o.farmer_name }} ({{ o.farmer_contact }})<br>
+              <strong>Deliver to:</strong> {{ o.delivery_name }} ({{ o.delivery_phone }}) — {{ o.delivery_address }}, {{ o.delivery_district }}, {{ o.delivery_state }} {{ o.delivery_pincode }}<br>
+              <strong>Collect Cash:</strong> {{ '₹' + ('%.2f'|format(o.total_price)) + ' (COD)' if o.payment_method == 'cod' else 'Prepaid Online' }}
+            </p>
+          </div>
+          <form method="POST" action="{{ url_for('delivery.update_status', order_id=o.id) }}" class="inline-form">
+            <select name="delivery_status" style="width:auto;">
+              <option value="picked" {{ 'selected' if o.delivery_status == 'picked' }}>Picked Up</option>
+              <option value="in_transit" {{ 'selected' if o.delivery_status == 'in_transit' }}>In Transit</option>
+              <option value="delivered">Delivered</option>
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm">Update Status</button>
+          </form>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card"><p class="muted">No pending deliveries.</p></div>
+{% endif %}
+{% endblock %}

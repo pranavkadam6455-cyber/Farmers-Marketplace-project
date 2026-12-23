@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}My Inventory — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <h1 class="page-title">My Farm Inventory</h1>
+  <a href="{{ url_for('farmer.add_product') }}" class="btn btn-primary">+ Add Product</a>
+</div>
+
+<div class="card">
+  {% if products %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Restock / Adjust</th><th>Remove</th></tr>
+        </thead>
+        <tbody>
+          {% for p in products %}
+            <tr>
+              <td>
+                <div class="inline-form">
+                  <img src="{{ p.image_url }}" alt="{{ p.name }}" class="thumb-sm">
+                  <div>
+                    <strong>{{ p.name }}</strong>
+                    {% if p.is_organic %}<span class="badge badge-amber" style="margin-left:0.3rem;">Organic</span>{% endif %}
+                  </div>
+                </div>
+              </td>
+              <td>{{ p.category }}</td>
+              <td>₹{{ '%.2f'|format(p.price) }} / {{ p.unit }}</td>
+              <td>
+                <span class="badge {{ 'badge-red' if p.stock <= p.low_stock_threshold else 'badge-green' }}">
+                  {{ p.stock }} {{ p.unit }}
+                </span>
+              </td>
+              <td>
+                <form method="POST" action="{{ url_for('farmer.restock_product', product_id=p.id) }}" class="inline-form">
+                  <input type="number" name="delta" step="1" placeholder="+20 or -5" style="width:95px;" required>
+                  <input type="text" name="reason" placeholder="Reason" style="width:120px;">
+                  <button type="submit" class="btn btn-secondary btn-sm">Apply</button>
+                </form>
+              </td>
+              <td>
+                <form method="POST" action="{{ url_for('farmer.delete_product', product_id=p.id) }}">
+                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">You haven't added any products yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

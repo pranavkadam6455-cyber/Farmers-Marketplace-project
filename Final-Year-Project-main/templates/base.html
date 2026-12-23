@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Farmers Market Place{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="navbar">
+    <div class="navbar-inner">
+      <a href="{{ url_for('auth.home') }}" class="brand">
+        <span class="brand-badge">🌱</span>
+        <span>Farmers Market Place</span>
+      </a>
+      <nav class="nav-links">
+        <a href="{{ url_for('auth.home') }}" class="nav-link">Home</a>
+        <a href="{{ url_for('auth.marketplace') }}" class="nav-link">Marketplace</a>
+        <a href="{{ url_for('auth.about') }}" class="nav-link">About</a>
+        <a href="{{ url_for('auth.how_to_use') }}" class="nav-link">How It Works</a>
+        {% if current_user %}
+          {% if current_user.role == 'user' %}
+            <a href="{{ url_for('user.cart') }}" class="nav-link">Cart ({{ cart_count }})</a>
+          {% endif %}
+          <a href="{{ url_for('auth.role_home') }}" class="btn btn-primary btn-sm">{{ current_user.name }} ({{ current_user.role|title }})</a>
+          <a href="{{ url_for('auth.logout') }}" class="btn btn-secondary btn-sm">Logout</a>
+        {% else %}
+          <a href="{{ url_for('auth.login') }}" class="nav-link">Login</a>
+          <a href="{{ url_for('auth.signup') }}" class="btn btn-primary btn-sm">Get Started</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flash-list">
+        {% for category, msg in messages %}
+          <div class="flash flash-{{ 'success' if category == 'success' else 'error' }}">{{ msg }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  {% block body %}
+    {% if current_user and show_sidebar|default(false) %}
+      <div class="app-shell">
+        <aside class="sidebar">
+          <div class="sidebar-role">{{ current_user.role|upper }} PANEL</div>
+          <div class="sidebar-nav">
+            {% if current_user.role == 'admin' %}
+              <a href="{{ url_for('admin.dashboard') }}" class="sidebar-link {{ 'active' if request.endpoint == 'admin.dashboard' }}">Dashboard</a>
+              <a href="{{ url_for('admin.manage_farmers') }}" class="sidebar-link {{ 'active' if request.endpoint == 'admin.manage_farmers' }}">Approvals</a>
+              <a href="{{ url_for('admin.products') }}" class="sidebar-link {{ 'active' if request.endpoint == 'admin.products' }}">All Products</a>
+              <a href="{{ url_for('admin.manage_deliveries') }}" class="sidebar-link {{ 'active' if request.endpoint == 'admin.manage_deliveries' }}">Deliveries</a>
+              <a href="{{ url_for('admin.analytics') }}" class="sidebar-link {{ 'active' if request.endpoint == 'admin.analytics' }}">Products &amp; Sales</a>
+              <a href="{{ url_for('ds.lab') }}" class="sidebar-link {{ 'active' if request.endpoint == 'ds.lab' }}">History Analysis</a>
+              <a href="{{ url_for('admin.profile') }}" class="sidebar-link {{ 'active' if request.endpoint == 'admin.profile' }}">Admin Profile</a>
+            {% elif current_user.role == 'farmer' %}
+              <a href="{{ url_for('farmer.dashboard') }}" class="sidebar-link {{ 'active' if request.endpoint == 'farmer.dashboard' }}">Dashboard</a>
+              <a href="{{ url_for('farmer.add_product') }}" class="sidebar-link {{ 'active' if request.endpoint == 'farmer.add_product' }}">Add Product + Price AI</a>
+              <a href="{{ url_for('farmer.products') }}" class="sidebar-link {{ 'active' if request.endpoint == 'farmer.products' }}">My Inventory</a>
+              <a href="{{ url_for('farmer.orders') }}" class="sidebar-link {{ 'active' if request.endpoint == 'farmer.orders' }}">Orders</a>
+              <a href="{{ url_for('farmer.negotiations') }}" class="sidebar-link {{ 'active' if request.endpoint == 'farmer.negotiations' }}">Negotiations</a>
+              <a href="{{ url_for('farmer.inventory_logs') }}" class="sidebar-link {{ 'active' if request.endpoint == 'farmer.inventory_logs' }}">Stock Audit Logs</a>
+              <a href="{{ url_for('farmer.earnings') }}" class="sidebar-link {{ 'active' if request.endpoint == 'farmer.earnings' }}">Earnings</a>
+            {% elif current_user.role == 'delivery' %}
+              <a href="{{ url_for('delivery.dashboard') }}" class="sidebar-link {{ 'active' if request.endpoint == 'delivery.dashboard' }}">Dashboard</a>
+              <a href="{{ url_for('delivery.deliveries') }}" class="sidebar-link {{ 'active' if request.endpoint == 'delivery.deliveries' }}">Active Deliveries</a>
+              <a href="{{ url_for('delivery.completed') }}" class="sidebar-link {{ 'active' if request.endpoint == 'delivery.completed' }}">Completed Jobs</a>
+            {% else %}
+              <a href="{{ url_for('user.dashboard') }}" class="sidebar-link {{ 'active' if request.endpoint == 'user.dashboard' }}">Dashboard</a>
+              <a href="{{ url_for('user.browse') }}" class="sidebar-link {{ 'active' if request.endpoint == 'user.browse' }}">Browse Produce</a>
+              <a href="{{ url_for('user.cart') }}" class="sidebar-link {{ 'active' if request.endpoint == 'user.cart' }}">Cart ({{ cart_count }})</a>
+              <a href="{{ url_for('user.orders') }}" class="sidebar-link {{ 'active' if request.endpoint == 'user.orders' }}">My Orders</a>
+              <a href="{{ url_for('user.negotiations') }}" class="sidebar-link {{ 'active' if request.endpoint == 'user.negotiations' }}">My Bargains</a>
+            {% endif %}
+          </div>
+        </aside>
+        <main>
+          {% block panel_content %}{% endblock %}
+        </main>
+      </div>
+    {% else %}
+      {% block public_content %}{% endblock %}
+    {% endif %}
+  {% endblock %}
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div>
+        <strong style="color:#fff;">Farmers Market Place</strong>
+        <div style="font-size:0.85rem; margin-top:0.35rem;">Direct farm-to-consumer produce marketplace.</div>
+      </div>
+      <div style="font-size:0.85rem;">
+        <a href="{{ url_for('auth.about') }}" style="margin-right:1rem;">About</a>
+        <a href="{{ url_for('auth.how_to_use') }}" style="margin-right:1rem;">Guide</a>
+        <a href="{{ url_for('auth.login') }}">Login</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

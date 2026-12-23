@@ -1,0 +1,506 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}History Analysis — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div style="padding:0;">
+  <div class="card card-hero" style="margin-bottom:1.5rem;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+      <div>
+        <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">Mandi Prices &amp; Forecasting</span>
+        <h1 style="margin:0.45rem 0 0.25rem;">History Analysis</h1>
+        <p style="margin:0; opacity:0.9;">
+          Check past APMC rates, compare models on a clean test split, upload extra CSVs, and spot unusual prices or low stock.
+        </p>
+      </div>
+      <form method="POST" action="{{ url_for('ds.lab') }}">
+        <input type="hidden" name="action" value="rerun">
+        <button type="submit" class="btn" style="background:#fff; color:var(--primary);">Retrain Models</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- EDA & Hypothesis Testing KPIs -->
+  <div class="grid grid-4" style="margin-bottom:1.5rem;">
+    <div class="card">
+      <div class="stat-label">Clean APMC Records</div>
+      <div class="stat-value">{{ report.eda.clean_rows }}</div>
+      <div class="muted" style="font-size:0.82rem;">{{ report.eda.commodities_count }} commodities · {{ report.eda.states_count }} states</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Mean / Median Modal</div>
+      <div class="stat-value" style="color:var(--primary);">₹{{ report.eda.modal_mean }}</div>
+      <div class="muted" style="font-size:0.82rem;">Median: ₹{{ report.eda.modal_median }} / quintal</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">IQR Outliers Flagged</div>
+      <div class="stat-value" style="color:var(--warning);">{{ report.eda.outlier_count }}</div>
+      <div class="muted" style="font-size:0.82rem;">{{ report.eda.outlier_pct }}% above ₹{{ report.eda.iqr_upper_fence }}</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">State ANOVA / Kruskal</div>
+      <div class="stat-value" style="color:var(--info);">F={{ report.eda.anova_state_f }}</div>
+      <div class="muted" style="font-size:0.82rem;">p={{ '%.2e'|format(report.eda.anova_state_p) }} · r(min,max)={{ report.eda.min_max_pearson_r }}</div>
+    </div>
+  </div>
+
+  <!-- Pure-Market Predictor (No Min/Max Leakage) -->
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1rem;">
+      <div>
+        <h2 style="margin:0;">Quick Market Price Estimate</h2>
+        <p class="muted" style="margin:0.2rem 0 0;">Predicts a typical mandi rate using only commodity, state, district, grade, and day — no min/max quote needed.</p>
+      </div>
+      {% if prediction %}
+        <div style="text-align:right;">
+          <div class="stat-label">Predicted Market Rate</div>
+          <div style="font-size:1.75rem; font-weight:900; color:var(--primary);">₹{{ prediction.predicted_kg }} / kg</div>
+          <div class="muted" style="font-size:0.82rem;">₹{{ prediction.predicted_quintal }} / Quintal</div>
+        </div>
+      {% endif %}
+    </div>
+
+    <form method="POST" action="{{ url_for('ds.lab') }}" class="grid grid-4" style="align-items:end;">
+      <input type="hidden" name="action" value="predict">
+      <div class="form-group" style="margin:0;">
+        <label for="ds_comm">Commodity</label>
+        <input type="text" id="ds_comm" name="commodity" list="ds-commodities" value="{{ selected.commodity }}" required>
+        <datalist id="ds-commodities">
+          {% for c in report.sample_options.commodities %}<option value="{{ c }}">{% endfor %}
+        </datalist>
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label for="ds_state">State</label>
+        <input type="text" id="ds_state" name="state" list="ds-states" value="{{ selected.state }}" required>
+        <datalist id="ds-states">
+          {% for s in report.sample_options.states %}<option value="{{ s }}">{% endfor %}
+        </datalist>
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label for="ds_grade">Grade</label>
+        <select id="ds_grade" name="grade">
+          {% for g in report.sample_options.grades %}
+            <option value="{{ g }}" {{ 'selected' if selected.grade == g }}>{{ g }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">Predict Market Price</button>
+    </form>
+  </div>
+
+  <!-- Model Comparison Leaderboard -->
+  <div class="grid grid-2" style="margin-bottom:1.5rem;">
+    <div class="card">
+      <h3 style="margin-top:0;">Task 1: Pure-Market Model Comparison (Held-Out Test)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Model</th><th>Test MAE</th><th>95% CI (MAE)</th><th>RMSE</th><th>R²</th><th>Latency (ms/row)</th></tr></thead>
+          <tbody>
+            {% for m in report.market_models %}
+              <tr>
+                <td><strong>{{ m.model }}</strong></td>
+                <td>₹{{ m.test.mae }}</td>
+                <td class="muted">[{{ m.test.mae_ci_95[0] }}, {{ m.test.mae_ci_95[1] }}]</td>
+                <td>₹{{ m.test.rmse }}</td>
+                <td><span class="badge {{ 'badge-green' if m.test.r2 >= 0.6 else 'badge-blue' }}">{{ m.test.r2 }}</span></td>
+                <td>{{ m.infer_ms_per_row }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Slice Error Analysis (Top 5 States — Winning Model)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>State</th><th>Test Samples</th><th>Avg Actual Modal</th><th>Slice MAE</th></tr></thead>
+          <tbody>
+            {% for s in report.slice_by_state %}
+              <tr>
+                <td><strong>{{ s.state }}</strong></td>
+                <td>{{ s.samples }}</td>
+                <td>₹{{ s.avg_actual }}</td>
+                <td>₹{{ s.mae }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <h4 style="margin:1.1rem 0 0.5rem;">Task 2: Price-Band Refinement (With Min/Max Quote)</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Model</th><th>Test MAE</th><th>RMSE</th><th>R²</th></tr></thead>
+          <tbody>
+            {% for b in report.band_models %}
+              <tr>
+                <td><strong>{{ b.model }}</strong></td>
+                <td>₹{{ b.test.mae }}</td>
+                <td>₹{{ b.test.rmse }}</td>
+                <td><span class="badge badge-green">{{ b.test.r2 }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unsupervised Clustering -->
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; margin-bottom:0.75rem;">
+      <h3 style="margin:0;">Task 3: K-Means Commodity Segmentation (Optimal k={{ report.clustering.optimal_k }}, Silhouette={{ report.clustering.best_silhouette }})</h3>
+      <span class="badge badge-blue">2D PCA Variance: {{ (report.clustering.pca_explained_variance[0]*100)|round(1) }}% + {{ (report.clustering.pca_explained_variance[1]*100)|round(1) }}%</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Cluster</th><th>Segment Profile</th><th>Commodities</th><th>Avg Modal Price</th><th>Avg Spread</th><th>Volatility %</th><th>Top Examples</th></tr></thead>
+        <tbody>
+          {% for c in report.clustering.profiles %}
+            <tr>
+              <td>#{{ c.cluster_id }}</td>
+              <td><strong>{{ c.label }}</strong></td>
+              <td>{{ c.commodities_count }}</td>
+              <td>₹{{ c.avg_modal_price }}</td>
+              <td>₹{{ c.avg_spread }}</td>
+              <td>{{ c.avg_volatility_pct }}%</td>
+              <td class="muted">{{ c.sample_commodities|join(', ') }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 4-Pillar Operations, Forecasting & Anomaly Suite -->
+  <div class="grid grid-2" style="margin-bottom:1.5rem;">
+    <div class="card">
+      <h3 style="margin-top:0;">7-Day Market Modal Forecast ({{ ops.forecast.direction }}, Slope: {{ ops.forecast.slope_per_day }}/day)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Forecast Modal</th><th>95% Prediction Interval</th></tr></thead>
+          <tbody>
+            {% for f in ops.forecast.forecasts %}
+              <tr>
+                <td>{{ f.date }}</td>
+                <td><strong>₹{{ f.predicted_modal }}</strong></td>
+                <td class="muted">[₹{{ f.ci_low }}, ₹{{ f.ci_high }}]</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+        <h3 style="margin:0;">Isolation Forest &amp; Z-Score Anomalies</h3>
+        <form method="POST" action="{{ url_for('ds.lab') }}">
+          <input type="hidden" name="action" value="log_anomalies">
+          <button type="submit" class="btn btn-warning btn-sm">Log Live Anomalies to Alerts</button>
+        </form>
+      </div>
+      <p class="muted" style="font-size:0.86rem;">APMC Anomalies Flagged: <strong>{{ ops.anomalies.apmc_anomaly_count }}</strong> ({{ ops.anomalies.apmc_anomaly_pct }}%)</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Commodity / Entity</th><th>Location / Type</th><th>Price / Detail</th></tr></thead>
+          <tbody>
+            {% for a in ops.anomalies.live_anomalies[:5] %}
+              <tr>
+                <td><strong>{{ a.entity }}</strong></td>
+                <td><span class="badge badge-red">{{ a.type }}</span></td>
+                <td>{{ a.detail }}</td>
+              </tr>
+            {% endfor %}
+            {% for a in ops.anomalies.top_apmc_anomalies[:4] %}
+              <tr>
+                <td><strong>{{ a.commodity }}</strong></td>
+                <td>{{ a.state }}</td>
+                <td>Modal ₹{{ a.modal_price }} (Score {{ a.score }})</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.5rem;">
+    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+      <h3 style="margin:0;">Inventory Operations Optimization (EOQ, Safety Stock &amp; Reorder Point)</h3>
+      <span class="badge {{ 'badge-red' if ops.reorder_needed_count > 0 else 'badge-green' }}">{{ ops.reorder_needed_count }} Products Below Reorder Point</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Product</th><th>Stock</th><th>Daily Demand</th><th>Safety Stock</th><th>Reorder Point (ROP)</th><th>Optimal EOQ</th><th>Decision</th></tr></thead>
+        <tbody>
+          {% for item in ops.eoq_top %}
+            <tr>
+              <td><strong>{{ item.name }}</strong></td>
+              <td>{{ item.stock }} {{ item.unit }}</td>
+              <td>{{ item.daily_demand }}</td>
+              <td>{{ item.safety_stock }}</td>
+              <td>{{ item.rop }}</td>
+              <td><strong>{{ item.eoq }} {{ item.unit }}</strong></td>
+              <td><span class="badge {{ 'badge-red' if item.action == 'REORDER_NOW' else ('badge-amber' if item.action == 'MONITOR' else 'badge-green') }}">{{ item.action }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Visualizations Gallery -->
+  <div class="grid grid-2">
+    <div class="card">
+      <h4 style="margin-top:0;">7-Day Forecast &amp; Isolation Forest Scores</h4>
+      <img src="{{ url_for('static', filename='graphs/ds_operations_opt.png') }}" alt="Operations Optimization">
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0;">EDA &amp; Outlier Analysis</h4>
+      <img src="{{ url_for('static', filename='graphs/ds_eda_outliers.png') }}" alt="EDA Outliers">
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0;">Model Comparison &amp; Actual vs Predicted</h4>
+      <img src="{{ url_for('static', filename='graphs/ds_model_comparison.png') }}" alt="Model Comparison">
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0;">K-Means Silhouette &amp; 2D PCA Clusters</h4>
+      <img src="{{ url_for('static', filename='graphs/ds_clusters_pca.png') }}" alt="Clustering PCA">
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0;">Daily Arrival &amp; Modal Price Trend</h4>
+      <img src="{{ url_for('static', filename='graphs/ds_time_trend.png') }}" alt="Time Trend">
+    </div>
+  </div>
+
+  <!-- SQL Warehouse, Dataset Ingestion & AWS S3 Sync -->
+  <div class="grid grid-2" style="margin-bottom:1.5rem;">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+        <h3 style="margin:0;">Saved Datasets &amp; CSV Upload</h3>
+        <span class="badge badge-green">SQL: {{ warehouse.sql_dialect|upper }} · {{ warehouse.market_prices_valid }} Valid Rows</span>
+      </div>
+      <div class="grid grid-3" style="margin-bottom:0.9rem;">
+        <div>
+          <div class="stat-label">Registered Datasets</div>
+          <div style="font-size:1.35rem; font-weight:800;">{{ warehouse.datasets_count }}</div>
+        </div>
+        <div>
+          <div class="stat-label">Logged Model Runs</div>
+          <div style="font-size:1.35rem; font-weight:800;">{{ warehouse.model_runs_count }}</div>
+        </div>
+        <div>
+          <div class="stat-label">Inference Logs</div>
+          <div style="font-size:1.35rem; font-weight:800;">{{ warehouse.predictions_count }}</div>
+        </div>
+      </div>
+
+      <form method="POST" action="{{ url_for('ds.lab') }}" enctype="multipart/form-data" style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:0.9rem; margin-bottom:0.9rem;">
+        <input type="hidden" name="action" value="import_dataset">
+        <div class="form-group" style="margin-bottom:0.6rem;">
+          <label for="dataset_name">Dataset Name</label>
+          <input type="text" id="dataset_name" name="dataset_name" placeholder="e.g. Crop Yield 2024 or APMC Extra Week">
+        </div>
+        <div class="form-group" style="margin-bottom:0.6rem;">
+          <label for="dataset_file">Upload CSV Dataset (APMC merges into <code>market_prices</code>; other CSVs create <code>ext_*</code> table)</label>
+          <input type="file" id="dataset_file" name="dataset_file" accept=".csv" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Import CSV into SQL</button>
+      </form>
+
+      <div class="inline-form" style="flex-wrap:wrap; gap:0.5rem;">
+        <form method="POST" action="{{ url_for('ds.lab') }}" class="inline-form">
+          <input type="hidden" name="action" value="import_bundled">
+          <button type="submit" class="btn btn-secondary btn-sm">Re-import Bundled APMC CSV</button>
+        </form>
+        <a href="{{ url_for('ds.export_warehouse', kind='datasets.csv') }}" class="btn btn-outline btn-sm">Datasets CSV</a>
+        <a href="{{ url_for('ds.export_warehouse', kind='market_summary.csv') }}" class="btn btn-outline btn-sm">SQL Summary CSV</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+        <h3 style="margin:0;">AWS S3 Backup</h3>
+        <span class="badge {{ 'badge-green' if warehouse.s3_status.enabled else 'badge-amber' }}">
+          {{ 'S3 ENABLED' if warehouse.s3_status.enabled else 'LOCAL / OFFLINE MODE' }}
+        </span>
+      </div>
+      <div class="table-wrap" style="margin-bottom:0.9rem;">
+        <table>
+          <tbody>
+            <tr><td><strong>Bucket</strong></td><td><code>s3://{{ warehouse.s3_status.bucket }}/</code></td></tr>
+            <tr><td><strong>Region / Endpoint</strong></td><td>{{ warehouse.s3_status.region }} ({{ warehouse.s3_status.endpoint_url }})</td></tr>
+            <tr><td><strong>Credentials Mode</strong></td><td>{{ warehouse.s3_status.credentials_mode }}</td></tr>
+            <tr><td><strong>boto3 SDK</strong></td><td>{{ 'Installed' if warehouse.s3_status.boto3_installed else 'Not installed (pip install boto3)' }}</td></tr>
+            <tr><td><strong>Model Artifact Keys</strong></td><td class="muted"><code>{{ warehouse.s3_status.keys.market_model }}</code>, <code>{{ warehouse.s3_status.keys.band_model }}</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="inline-form" style="flex-wrap:wrap; gap:0.5rem;">
+        <form method="POST" action="{{ url_for('ds.lab') }}" class="inline-form">
+          <input type="hidden" name="action" value="sync_s3">
+          <button type="submit" class="btn btn-primary btn-sm">Sync Artifacts &amp; Datasets to S3</button>
+        </form>
+        <a href="{{ url_for('ds.export_warehouse', kind='model_runs.csv') }}" class="btn btn-outline btn-sm">Model Runs CSV</a>
+        <a href="{{ url_for('ds.export_warehouse', kind='predictions.csv') }}" class="btn btn-outline btn-sm">Predictions CSV</a>
+      </div>
+    </div>
+  </div>
+
+  {% if warehouse.datasets %}
+  <div class="card" style="margin-bottom:1.5rem;">
+    <h3 style="margin-top:0;">Imported Datasets (<code>datasets_registry</code>)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Source</th><th>SQL Table</th><th>Raw / Clean Rows</th><th>Cols</th><th>Nulls</th><th>Dups</th><th>AWS S3</th><th>Imported</th></tr></thead>
+        <tbody>
+          {% for d in warehouse.datasets %}
+            <tr>
+              <td><strong>{{ d.name }}</strong></td>
+              <td>{{ d.source_type }}</td>
+              <td><code>{{ d.target_table }}</code></td>
+              <td>{{ d.row_count }} / {{ d.clean_row_count }}</td>
+              <td>{{ d.col_count }}</td>
+              <td>{{ d.null_total }}</td>
+              <td>{{ d.duplicate_count }}</td>
+              <td class="muted">{{ d.s3_key or 'local' }}</td>
+              <td class="muted">{{ d.imported_at }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if top_states_sql %}
+  <div class="grid grid-2" style="margin-bottom:1.5rem;">
+    <div class="card">
+      <h3 style="margin-top:0;">SQL View: Top States (<code>v_state_market_summary</code>)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>State</th><th>Obs</th><th>Commodities</th><th>Avg Modal</th><th>Avg Spread</th><th>Vol %</th></tr></thead>
+          <tbody>
+            {% for s in top_states_sql %}
+              <tr>
+                <td><strong>{{ s.state }}</strong></td>
+                <td>{{ s.observations }}</td>
+                <td>{{ s.commodities_count }}</td>
+                <td>₹{{ s.avg_modal_price }}</td>
+                <td>₹{{ s.avg_spread }}</td>
+                <td>{{ s.avg_volatility_pct }}%</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">SQL View: Top Commodities (<code>v_commodity_price_stats</code>)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Commodity</th><th>Obs</th><th>States</th><th>Avg Modal</th><th>Min–Max</th><th>Vol %</th></tr></thead>
+          <tbody>
+            {% for c in top_commodities_sql %}
+              <tr>
+                <td><strong>{{ c.commodity }}</strong></td>
+                <td>{{ c.observations }}</td>
+                <td>{{ c.states_count }}</td>
+                <td>₹{{ c.avg_modal_price }}</td>
+                <td class="muted">₹{{ c.min_price_observed }}–{{ c.max_price_observed }}</td>
+                <td>{{ c.avg_volatility_pct }}%</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if model_runs or pipeline_runs %}
+  <div class="grid grid-2" style="margin-bottom:1.5rem;">
+    <div class="card">
+      <h3 style="margin-top:0;">Training Runs (<code>model_runs</code>)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Run</th><th>Task</th><th>Model</th><th>Test MAE</th><th>R²</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for mr in model_runs[:10] %}
+              <tr>
+                <td class="muted">{{ mr.run_id[-10:] }}</td>
+                <td>{{ mr.task }}</td>
+                <td><strong>{{ mr.model_name }}</strong></td>
+                <td>₹{{ mr.test_mae }}</td>
+                <td>{{ mr.test_r2 }}</td>
+                <td>{% if mr.is_champion %}<span class="badge badge-green">Champion</span>{% else %}<span class="muted">Candidate</span>{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Recent Jobs (<code>pipeline_runs</code>)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Stage</th><th>Status</th><th>Rows</th><th>Sec</th><th>Notes</th></tr></thead>
+          <tbody>
+            {% for pr in pipeline_runs[:8] %}
+              <tr>
+                <td><strong>{{ pr.stage }}</strong></td>
+                <td><span class="badge {{ 'badge-green' if pr.status == 'success' else 'badge-amber' }}">{{ pr.status }}</span></td>
+                <td>{{ pr.rows_processed }}</td>
+                <td>{{ pr.duration_sec }}</td>
+                <td class="muted">{{ pr.notes[:85] }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if recent_predictions %}
+  <div class="card" style="margin-bottom:1.5rem;">
+    <h3 style="margin-top:0;">Recent Price Checks (<code>price_predictions</code>)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Source</th><th>Commodity</th><th>State</th><th>Grade</th><th>₹ / kg</th><th>₹ / Quintal</th><th>Engine</th><th>Time</th></tr></thead>
+        <tbody>
+          {% for p in recent_predictions %}
+            <tr>
+              <td><span class="badge badge-blue">{{ p.source }}</span></td>
+              <td><strong>{{ p.commodity }}</strong></td>
+              <td>{{ p.state }}</td>
+              <td>{{ p.grade }}</td>
+              <td><strong>₹{{ p.predicted_kg }}</strong></td>
+              <td>₹{{ p.predicted_quintal }}</td>
+              <td class="muted">{{ p.model_engine }}</td>
+              <td class="muted">{{ p.created_at }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="card" style="margin-top:1.5rem;">
+    <h4 style="margin-top:0;">Reproducible Artifacts, SQL Schema &amp; CLI</h4>
+    <p class="muted" style="margin:0;">
+      Dataset Importer: <code>python -m ds_pipeline.dataset_importer</code> ·
+      ML Pipeline: <code>python -m ds_pipeline.run_pipeline</code> ·
+      SQL Schema &amp; Views: <code>schema.sql</code> ·
+      Notebook: <code>notebooks/agri_price_data_science.ipynb</code> ·
+      R Runtime: {{ 'Installed' if r_installed else 'Not on PATH (Python fallback active)' }}.
+    </p>
+  </div>
+</div>
+{% endblock %}

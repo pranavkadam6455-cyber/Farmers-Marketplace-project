@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.db
+*.rds
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.git/
+static/uploads/*
+!static/uploads/.gitkeep
+backend/r_analytics/snapshot_*.csv
+backend/r_analytics/r_inventory_intelligence.csv
+backend/r_analytics/market_summary.json
+backend/r_analytics/r_price_model.rds

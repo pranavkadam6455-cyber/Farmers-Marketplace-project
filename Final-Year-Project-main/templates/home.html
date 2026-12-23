@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Farmers Market Place — Farm-to-Consumer Marketplace{% endblock %}
+
+{% block public_content %}
+<section class="hero">
+  <div class="hero-inner">
+    <div>
+      <h1>
+        Fresh Farm Produce <br>
+        <span class="hero-highlight">Direct to Your Door</span>
+      </h1>
+      <p class="muted" style="font-size:1.1rem; max-width: 540px; margin-bottom: 1.75rem;">
+        Order verified vegetables, fruits, grains, and spices straight from local farmers with real-time stock tracking and doorstep delivery.
+      </p>
+      <div class="inline-form">
+        <a href="{{ url_for('auth.marketplace') }}" class="btn btn-primary">Explore Marketplace</a>
+        <a href="{{ url_for('auth.signup') }}" class="btn btn-outline">Get Started</a>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-secondary">Sign In</a>
+      </div>
+    </div>
+    <div class="card" style="padding: 1rem;">
+      <img src="{{ url_for('static', filename='bg.png') }}" alt="Farm Produce" style="border-radius: 14px; width:100%; max-height:360px; object-fit:cover;">
+    </div>
+  </div>
+</section>
+
+{% if featured %}
+<div class="container">
+  <div class="page-header">
+    <h2 class="page-title">Fresh Harvest Highlights</h2>
+    <a href="{{ url_for('auth.marketplace') }}" class="btn btn-outline btn-sm">View Full Marketplace</a>
+  </div>
+  <div class="grid grid-4">
+    {% for p in featured %}
+      <div class="card">
+        <img src="{{ p.image_url }}" alt="{{ p.name }}" class="product-img" style="margin-bottom:0.9rem;">
+        <div class="inline-form" style="justify-content:space-between; width:100%; margin-bottom:0.35rem;">
+          <span class="badge badge-green">{{ p.category }}</span>
+          {% if p.is_organic %}<span class="badge badge-amber">Organic</span>{% endif %}
+        </div>
+        <h3 style="margin:0.25rem 0;">{{ p.name }}</h3>
+        <div class="muted" style="font-size:0.85rem;">By {{ p.farmer_name }}</div>
+        <div style="margin-top:0.75rem; font-weight:900; font-size:1.15rem; color:var(--primary);">
+          ₹{{ '%.2f'|format(p.price) }} <span class="muted" style="font-size:0.8rem; font-weight:600;">/ {{ p.unit }}</span>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

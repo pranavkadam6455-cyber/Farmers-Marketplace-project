@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}Manage Deliveries — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <h1 class="page-title">Delivery Assignment Center</h1>
+</div>
+
+<div class="card">
+  {% if orders %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Order</th><th>Customer</th><th>District</th><th>Total</th><th>Status</th><th>Assigned Partner</th><th>Assign</th></tr></thead>
+        <tbody>
+          {% for o in orders %}
+            <tr>
+              <td>#{{ o.id }}</td>
+              <td>{{ o.delivery_name }}</td>
+              <td>{{ o.delivery_district }}, {{ o.delivery_state }}</td>
+              <td>₹{{ '%.2f'|format(o.total_price) }}</td>
+              <td><span class="badge badge-blue">{{ o.delivery_status }}</span></td>
+              <td>{{ o.delivery_partner_name or 'Unassigned' }}</td>
+              <td>
+                <form method="POST" action="{{ url_for('admin.assign_delivery', order_id=o.id) }}" class="inline-form">
+                  <select name="partner_id" style="width:auto;" required>
+                    <option value="">Select Partner</option>
+                    {% for d in partners %}
+                      <option value="{{ d.id }}" {{ 'selected' if o.delivery_partner_id == d.id }}>{{ d.name }} ({{ d.vehicle_type }})</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="btn btn-primary btn-sm">Assign</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">No active orders to assign.</p>
+  {% endif %}
+</div>
+{% endblock %}

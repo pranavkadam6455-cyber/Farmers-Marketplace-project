@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}My Bargains — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <h1 class="page-title">Price Negotiations</h1>
+  <a href="{{ url_for('user.browse') }}" class="btn btn-primary btn-sm">Browse Produce</a>
+</div>
+
+<div class="card">
+  {% if negotiations %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Product</th><th>Farmer</th><th>Qty</th><th>Listed</th><th>Your Offer</th><th>Counter</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for n in negotiations %}
+            <tr>
+              <td><strong>{{ n.product_name }}</strong></td>
+              <td>{{ n.farmer_name }}</td>
+              <td>{{ n.quantity }} {{ n.unit }}</td>
+              <td>₹{{ '%.2f'|format(n.original_price) }}</td>
+              <td>₹{{ '%.2f'|format(n.offered_price) }}</td>
+              <td>{{ '₹' + ('%.2f'|format(n.counter_price)) if n.counter_price else '-' }}</td>
+              <td><span class="badge {{ 'badge-green' if n.status == 'accepted' else ('badge-amber' if n.status == 'countered' else 'badge-gray') }}">{{ n.status }}</span></td>
+              <td>
+                {% if n.status == 'countered' %}
+                  <div class="inline-form">
+                    <form method="POST" action="{{ url_for('user.respond_negotiation', neg_id=n.id) }}">
+                      <input type="hidden" name="decision" value="accepted">
+                      <button type="submit" class="btn btn-primary btn-sm">Accept</button>
+                    </form>
+                    <form method="POST" action="{{ url_for('user.respond_negotiation', neg_id=n.id) }}">
+                      <input type="hidden" name="decision" value="declined">
+                      <button type="submit" class="btn btn-danger btn-sm">Decline</button>
+                    </form>
+                  </div>
+                {% elif n.status == 'accepted' %}
+                  <a href="{{ url_for('user.checkout', negotiation_id=n.id) }}" class="btn btn-primary btn-sm">Checkout Now</a>
+                {% else %}
+                  <span class="muted">-</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">No bargain offers submitted yet. Open any product to negotiate with the farmer.</p>
+  {% endif %}
+</div>
+{% endblock %}

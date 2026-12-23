@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}{{ product.name }} — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <h1 class="page-title">{{ product.name }}</h1>
+  <a href="{{ url_for('user.browse') }}" class="btn btn-secondary btn-sm">Back to Marketplace</a>
+</div>
+
+<div class="grid grid-2" style="margin-bottom:1.5rem;">
+  <div class="card">
+    <img src="{{ product.image_url }}" alt="{{ product.name }}" style="width:100%; max-height:320px; object-fit:cover; border-radius:14px;">
+  </div>
+  <div class="card">
+    <div class="inline-form" style="margin-bottom:0.75rem;">
+      <span class="badge badge-green">{{ product.category }}</span>
+      {% if product.is_organic %}<span class="badge badge-amber">Organic Certified</span>{% endif %}
+      <span class="badge badge-blue">Avg Rating: {{ avg_rating }}/5 ({{ reviews|length }})</span>
+    </div>
+    <p>{{ product.description }}</p>
+    <p class="muted" style="font-size:0.9rem;">
+      Farmer: <strong>{{ product.farmer_name }}</strong> ({{ product.farmer_contact }})<br>
+      Harvest Date: {{ product.harvest_date or 'N/A' }} | Expiry: {{ product.expiry_date or 'N/A' }}
+    </p>
+    <div style="font-size:1.6rem; font-weight:900; color:var(--primary); margin:0.8rem 0;">
+      ₹{{ '%.2f'|format(product.price) }} / {{ product.unit }}
+      <span class="muted" style="font-size:0.9rem; font-weight:600;">({{ product.stock }} {{ product.unit }} available)</span>
+    </div>
+
+    {% if product.stock > 0 %}
+      {% set in_cart = cart_map.get(product.id|string, 0)|int %}
+      {% if in_cart > 0 %}
+        <div class="inline-form" style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px; padding:0.5rem 0.85rem; margin-bottom:0.85rem;">
+          <form method="POST" action="{{ url_for('user.step_cart', product_id=product.id) }}" class="inline-form">
+            <input type="hidden" name="delta" value="-1">
+            <button type="submit" class="btn btn-secondary btn-sm">−</button>
+          </form>
+          <strong style="color:var(--primary); padding:0 0.5rem;">In Cart: {{ in_cart }} {{ product.unit }}</strong>
+          <form method="POST" action="{{ url_for('user.step_cart', product_id=product.id) }}" class="inline-form">
+            <input type="hidden" name="delta" value="1">
+            <button type="submit" class="btn btn-primary btn-sm">+</button>
+          </form>
+        </div>
+      {% endif %}
+      <form method="POST" action="{{ url_for('user.add_to_cart', product_id=product.id) }}" class="inline-form" style="margin-bottom:1.25rem;">
+        <input type="number" name="quantity" value="1" min="1" max="{{ product.stock|int }}" step="1" style="width:90px;">
+        <button type="submit" class="btn btn-primary">{{ 'Add More to Cart' if in_cart > 0 else 'Add to Cart' }}</button>
+      </form>
+
+      <div style="border-top:1px solid var(--border); padding-top:1rem;">
+        <h4 style="margin:0 0 0.6rem;">Make a Bargain Offer</h4>
+        <form method="POST" action="{{ url_for('user.create_negotiation', product_id=product.id) }}" class="grid grid-3" style="align-items:end;">
+          <div class="form-group" style="margin:0;">
+            <label for="neg_qty">Quantity ({{ product.unit }})</label>
+            <input type="number" id="neg_qty" name="quantity" value="5" min="1" max="{{ product.stock }}" required>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label for="offered_price">Your Offer (₹/{{ product.unit }})</label>
+            <input type="number" id="offered_price" name="offered_price" step="0.5" value="{{ (product.price * 0.9)|round(2) }}" required>
+          </div>
+          <button type="submit" class="btn btn-outline">Send Offer</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h3 style="margin-top:0;">Write a Review</h3>
+    <form method="POST" action="{{ url_for('user.add_review', product_id=product.id) }}">
+      <div class="form-group">
+        <label for="rating">Rating</label>
+        <select id="rating" name="rating">
+          <option value="5">5 — Excellent</option>
+          <option value="4">4 — Good</option>
+          <option value="3">3 — Average</option>
+          <option value="2">2 — Fair</option>
+          <option value="1">1 — Poor</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="comment">Comment</label>
+        <textarea id="comment" name="comment" rows="3" required></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary">Submit Review</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Customer Reviews</h3>
+    {% if reviews %}
+      {% for r in reviews %}
+        <div style="border-bottom:1px solid var(--border); padding:0.75rem 0;">
+          <strong>{{ r.reviewer_name }}</strong>
+          <span class="badge badge-green" style="margin-left:0.5rem;">{{ r.rating }}/5</span>
+          <p style="margin:0.35rem 0 0;">{{ r.comment }}</p>
+        </div>
+      {% endfor %}
+    {% else %}
+      <p class="muted">No reviews yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

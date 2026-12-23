@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% set is_buyer = (current_user and current_user.role == 'user') %}
+{% set show_sidebar = is_buyer %}
+{% block title %}Marketplace — Farmers Market Place{% endblock %}
+
+{% set browse_markup %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Farm Marketplace ({{ total_count }} Products)</h1>
+    <p class="muted" style="margin:0.2rem 0 0;">Fresh fruits, vegetables, dairy products, pulses, cereals, grains, and spices direct from farms.</p>
+  </div>
+  {% if is_buyer %}
+    <a href="{{ url_for('user.cart') }}" class="btn btn-primary">View Cart ({{ cart_count }})</a>
+  {% else %}
+    <a href="{{ url_for('auth.login') }}" class="btn btn-primary">Sign In to Order</a>
+  {% endif %}
+</div>
+
+<div class="card" style="margin-bottom:1.5rem;">
+  <form method="GET" action="{{ url_for(request.endpoint) }}" class="grid grid-4" style="align-items:end;">
+    <div class="form-group" style="margin-bottom:0;">
+      <label for="q">Search Produce</label>
+      <input type="text" id="q" name="q" value="{{ q }}" placeholder="Tomato, Paneer, Tur Dal, Wheat...">
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label for="category">Category</label>
+      <select id="category" name="category">
+        <option value="">All Categories</option>
+        {% for cat in ['Fruit', 'Vegetable', 'Dairy Product', 'Pulses', 'Cereals', 'Grains', 'Spice & Herbs'] %}
+          <option value="{{ cat }}" {{ 'selected' if category == cat }}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label><input type="checkbox" name="organic" value="1" {{ 'checked' if organic_only }} style="width:auto; margin-right:0.4rem;"> Organic Only</label>
+    </div>
+    <div class="inline-form">
+      <button type="submit" class="btn btn-primary">Filter</button>
+      <a href="{{ url_for(request.endpoint) }}" class="btn btn-secondary">Reset</a>
+    </div>
+  </form>
+</div>
+
+{% if products %}
+  <div class="grid grid-3">
+    {% for p in products %}
+      <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <img src="{{ p.image_url }}" alt="{{ p.name }}" class="product-img" style="margin-bottom:0.9rem;">
+          <div class="inline-form" style="justify-content:space-between; width:100%; margin-bottom:0.4rem;">
+            <span class="badge badge-green">{{ p.category }}</span>
+            {% if p.is_organic %}<span class="badge badge-amber">Organic</span>{% endif %}
+          </div>
+          <h3 style="margin:0.2rem 0;">
+            {% if is_buyer %}
+              <a href="{{ url_for('user.product_detail', product_id=p.id) }}">{{ p.name }}</a>
+            {% else %}
+              {{ p.name }}
+            {% endif %}
+          </h3>
+          <div class="muted" style="font-size:0.85rem;">{{ p.farmer_name }} {% if p.farmer_state %}({{ p.farmer_state }}){% endif %}</div>
+          <p class="muted" style="font-size:0.88rem; margin:0.5rem 0;">{{ p.description[:95] }}</p>
+        </div>
+
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin:0.75rem 0;">
+            <strong style="font-size:1.25rem; color:var(--primary);">₹{{ '%.2f'|format(p.price) }} / {{ p.unit }}</strong>
+            <span class="badge {{ 'badge-green' if p.stock > p.low_stock_threshold else 'badge-red' }}">Stock: {{ p.stock }}</span>
+          </div>
+          {% if p.stock > 0 %}
+            {% if is_buyer %}
+              {% set in_cart = cart_map.get(p.id|string, 0)|int %}
+              <div style="display:flex; flex-direction:column; gap:0.55rem;">
+                {% if in_cart > 0 %}
+                  <div class="inline-form" style="justify-content:space-between; width:100%; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:0.35rem 0.55rem;">
+                    <form method="POST" action="{{ url_for('user.step_cart', product_id=p.id) }}" class="inline-form">
+                      <input type="hidden" name="delta" value="-1">
+                      <button type="submit" class="btn btn-secondary btn-sm" aria-label="Decrease quantity">−</button>
+                    </form>
+                    <strong style="font-size:0.88rem; color:var(--primary);">In Cart: {{ in_cart }} {{ p.unit }}</strong>
+                    <form method="POST" action="{{ url_for('user.step_cart', product_id=p.id) }}" class="inline-form">
+                      <input type="hidden" name="delta" value="1">
+                      <button type="submit" class="btn btn-primary btn-sm" aria-label="Increase quantity">+</button>
+                    </form>
+                  </div>
+                {% endif %}
+
+                <div class="inline-form" style="width:100%; justify-content:space-between;">
+                  <form method="POST" action="{{ url_for('user.add_to_cart', product_id=p.id) }}" class="inline-form">
+                    <input type="number" name="quantity" value="1" min="1" max="{{ p.stock|int }}" step="1" style="width:66px; padding:0.4rem 0.5rem;">
+                    <button type="submit" class="btn btn-primary btn-sm">{{ '+ Add' if in_cart > 0 else 'Add to Cart' }}</button>
+                  </form>
+                  <form method="POST" action="{{ url_for('user.add_to_cart', product_id=p.id) }}" class="inline-form">
+                    <input type="hidden" name="quantity" value="{{ in_cart if in_cart > 0 else 1 }}">
+                    <input type="hidden" name="buy_now" value="1">
+                    <button type="submit" class="btn btn-outline btn-sm">Buy Now</button>
+                  </form>
+                  <a href="{{ url_for('user.product_detail', product_id=p.id) }}" class="btn btn-secondary btn-sm">Bargain</a>
+                </div>
+              </div>
+            {% else %}
+              <div class="inline-form" style="width:100%; justify-content:space-between;">
+                <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-sm">Sign In as Buyer to Add</a>
+              </div>
+            {% endif %}
+          {% else %}
+            <span class="badge badge-red">Out of Stock</span>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if total_pages > 1 %}
+    <div class="inline-form" style="justify-content:center; width:100%; margin-top:1.5rem;">
+      {% if page > 1 %}
+        <a href="{{ url_for(request.endpoint, q=q, category=category, organic='1' if organic_only else '', page=page-1) }}" class="btn btn-secondary btn-sm">← Previous</a>
+      {% endif %}
+      <span class="muted" style="font-weight:700; padding:0 0.75rem;">Page {{ page }} of {{ total_pages }}</span>
+      {% if page < total_pages %}
+        <a href="{{ url_for(request.endpoint, q=q, category=category, organic='1' if organic_only else '', page=page+1) }}" class="btn btn-primary btn-sm">Next →</a>
+      {% endif %}
+    </div>
+  {% endif %}
+{% else %}
+  <div class="card"><p class="muted">No products matched your filter.</p></div>
+{% endif %}
+{% endset %}
+
+{% block panel_content %}
+  {{ browse_markup }}
+{% endblock %}
+
+{% block public_content %}
+  <div class="container">
+    {{ browse_markup }}
+  </div>
+{% endblock %}

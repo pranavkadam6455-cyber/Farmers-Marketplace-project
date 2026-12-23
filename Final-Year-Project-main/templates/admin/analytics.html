@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}Products &amp; Sales — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Products &amp; Sales</h1>
+    <p class="muted" style="margin:0.2rem 0 0;">{{ report.r_message }}</p>
+  </div>
+  <div class="inline-form">
+    <a href="{{ url_for('admin.export_intelligence', fmt='intelligence.csv') }}" class="btn btn-primary btn-sm">Export Intel CSV</a>
+    <a href="{{ url_for('admin.export_intelligence', fmt='intelligence.xls') }}" class="btn btn-outline btn-sm">Export Excel</a>
+    <a href="{{ url_for('admin.export_intelligence', fmt='orders.csv') }}" class="btn btn-secondary btn-sm">Export Orders CSV</a>
+  </div>
+</div>
+
+<div class="inline-form" style="margin-bottom:1.25rem;">
+  <a href="{{ url_for('admin.analytics', tab='sales') }}" class="btn {{ 'btn-primary' if tab == 'sales' else 'btn-secondary' }} btn-sm">Sales &amp; Forecasting</a>
+  <a href="{{ url_for('admin.analytics', tab='security') }}" class="btn {{ 'btn-primary' if tab == 'security' else 'btn-secondary' }} btn-sm">Fraud &amp; Security ({{ alerts|length }})</a>
+</div>
+
+{% if tab == 'security' %}
+  <div class="card">
+    <h3 style="margin-top:0;">Security &amp; Fraud Alerts</h3>
+    {% if alerts %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Type</th><th>User</th><th>Description</th><th>Severity</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for a in alerts %}
+              <tr>
+                <td>#{{ a.id }}</td>
+                <td><strong>{{ a.type }}</strong></td>
+                <td>{{ a.user_email or 'System' }}</td>
+                <td>{{ a.description }}</td>
+                <td><span class="badge {{ 'badge-red' if a.severity == 'high' else 'badge-amber' }}">{{ a.severity }}</span></td>
+                <td><span class="badge {{ 'badge-green' if a.status == 'resolved' else 'badge-red' }}">{{ a.status }}</span></td>
+                <td>
+                  {% if a.status == 'active' %}
+                    <form method="POST" action="{{ url_for('admin.resolve_alert', alert_id=a.id) }}">
+                      <button type="submit" class="btn btn-primary btn-sm">Resolve</button>
+                    </form>
+                  {% else %}
+                    <span class="muted">Resolved</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">No security anomalies logged.</p>
+    {% endif %}
+  </div>
+{% else %}
+  <div class="grid grid-4" style="margin-bottom:1.5rem;">
+    <div class="card">
+      <div class="stat-label">Platform Revenue</div>
+      <div class="stat-value" style="color:var(--primary);">₹{{ '%.2f'|format(total_sales) }}</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Completed Orders</div>
+      <div class="stat-value">{{ completed_orders }}</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">APMC Dataset Rows</div>
+      <div class="stat-value">{{ report.market_stats.rows }}</div>
+    </div>
+    <div class="card">
+      <div class="stat-label">Avg APMC Modal Price</div>
+      <div class="stat-value">₹{{ report.market_stats.avg_modal }}</div>
+    </div>
+  </div>
+
+  <div class="grid grid-2" style="margin-bottom:1.5rem;">
+    <div class="card">
+      <h3 style="margin-top:0;">Revenue by Category (R / Matplotlib)</h3>
+      <img src="{{ url_for('static', filename='graphs/category_sales.png') }}" alt="Category Sales Chart">
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;">Stock vs Forecasted Demand</h3>
+      <img src="{{ url_for('static', filename='graphs/stock_vs_demand.png') }}" alt="Stock vs Demand Chart">
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.5rem;">
+    <h3 style="margin-top:0;">Inventory Demand Forecasting &amp; Reorder Intelligence</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Product</th><th>Category</th><th>Current Stock</th><th>Units Sold</th><th>Predicted Demand</th><th>Status</th><th>Recommended Reorder</th></tr></thead>
+        <tbody>
+          {% for item in report.intelligence %}
+            <tr>
+              <td><strong>{{ item.name }}</strong></td>
+              <td>{{ item.category }}</td>
+              <td>{{ item.stock }} {{ item.unit }}</td>
+              <td>{{ item.units_sold }}</td>
+              <td>{{ item.predicted_demand }}</td>
+              <td>
+                <span class="badge {{ 'badge-red' if item.recommendation == 'URGENT REORDER' else ('badge-amber' if item.recommendation == 'RESTOCK SOON' else 'badge-green') }}">
+                  {{ item.recommendation }}
+                </span>
+              </td>
+              <td>{{ (item.rec_qty|string + ' ' + item.unit) if item.rec_qty > 0 else '-' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid grid-3">
+    <div class="card">
+      <h4 style="margin-top:0;">APMC Modal Price Distribution</h4>
+      <img src="{{ url_for('static', filename='graphs/price_distribution.png') }}" alt="Price Distribution">
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0;">Top 10 Commodities</h4>
+      <img src="{{ url_for('static', filename='graphs/top_crops.png') }}" alt="Top Crops">
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0;">Min vs Max Price Relation</h4>
+      <img src="{{ url_for('static', filename='graphs/min_max_relation.png') }}" alt="Min Max Relation">
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

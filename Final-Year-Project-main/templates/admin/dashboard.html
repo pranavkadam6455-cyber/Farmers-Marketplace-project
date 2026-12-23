@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% set show_sidebar = true %}
+{% block title %}Admin Control Center — Farmers Market Place{% endblock %}
+
+{% block panel_content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Admin Control Center</h1>
+    <p class="muted" style="margin:0.2rem 0 0;">Global oversight across farmers, buyers, deliveries, and sales analytics.</p>
+  </div>
+  <a href="{{ url_for('admin.analytics') }}" class="btn btn-primary">Open Products &amp; Sales</a>
+</div>
+
+<div class="grid grid-4" style="margin-bottom:1.5rem;">
+  <div class="card">
+    <div class="stat-label">Pending Approvals</div>
+    <div class="stat-value" style="color:var(--warning);">{{ pending_approvals }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Total Products</div>
+    <div class="stat-value">{{ product_count }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Total Revenue</div>
+    <div class="stat-value" style="color:var(--primary);">₹{{ '%.2f'|format(total_revenue) }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Active Fraud Alerts</div>
+    <div class="stat-value" style="color:var(--danger);">{{ active_alerts }}</div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h3 style="margin-top:0;">User Breakdown</h3>
+    <table>
+      <thead><tr><th>Role</th><th>Count</th></tr></thead>
+      <tbody>
+        <tr><td>Consumers</td><td>{{ role_map.get('user', 0) }}</td></tr>
+        <tr><td>Farmers</td><td>{{ role_map.get('farmer', 0) }}</td></tr>
+        <tr><td>Delivery Partners</td><td>{{ role_map.get('delivery', 0) }}</td></tr>
+        <tr><td>Admins</td><td>{{ role_map.get('admin', 0) }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Recent Platform Orders</h3>
+    {% if recent_orders %}
+      <table>
+        <thead><tr><th>Order</th><th>Buyer</th><th>Total</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for o in recent_orders %}
+            <tr>
+              <td>#{{ o.id }}</td>
+              <td>{{ o.buyer_name }}</td>
+              <td>₹{{ '%.2f'|format(o.total_price) }}</td>
+              <td><span class="badge badge-blue">{{ o.delivery_status }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">No orders placed yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
